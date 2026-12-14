@@ -63,16 +63,18 @@ func TestStoreDirDatabasesMediaAndQR(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertPrivateMode(t, sessionPath, 0600)
+			qr := filepath.Join(root, "whatsapp-qr.png")
+			if err := os.WriteFile(qr, []byte("old"), 0600); err != nil {
+				t.Fatal(err)
+			}
 			if err := updatePairingQR([]byte("png")); err != nil {
 				t.Fatal(err)
 			}
-			qr := filepath.Join(root, "whatsapp-qr.png")
-			assertPrivateMode(t, qr, 0600)
+			if _, err := os.Stat(qr); !os.IsNotExist(err) {
+				t.Fatalf("old QR not removed from the store: %v", err)
+			}
 			if err := updatePairingQR(nil); err != nil {
 				t.Fatal(err)
-			}
-			if _, err := os.Stat(qr); !os.IsNotExist(err) {
-				t.Fatalf("QR not removed: %v", err)
 			}
 			data := []byte("media")
 			hash := sha256.Sum256(data)

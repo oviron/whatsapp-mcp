@@ -84,15 +84,29 @@ func TestPrivateMediaAndPairingQR(t *testing.T) {
 	if err != nil || string(data) != "new" {
 		t.Fatalf("rewrite=%q, %v", data, err)
 	}
+	if err := os.WriteFile("store/whatsapp-qr.png", []byte("old QR"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := updatePairingQR([]byte("QR PNG")); err != nil {
 		t.Fatal(err)
 	}
-	assertPrivateMode(t, "store/whatsapp-qr.png", 0600)
+	if _, err := os.Stat("store/whatsapp-qr.png"); !os.IsNotExist(err) {
+		t.Fatalf("pairing QR left on disk: %v", err)
+	}
+	qrState.RLock()
+	got := string(qrState.png)
+	qrState.RUnlock()
+	if got != "QR PNG" {
+		t.Fatalf("in-memory QR = %q", got)
+	}
 	if err := updatePairingQR(nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat("store/whatsapp-qr.png"); !os.IsNotExist(err) {
-		t.Fatalf("paired QR still exists: %v", err)
+	qrState.RLock()
+	cleared := qrState.png == nil
+	qrState.RUnlock()
+	if !cleared {
+		t.Fatal("paired QR still in memory")
 	}
 	if err := updatePairingQR(nil); err != nil {
 		t.Fatal(err)

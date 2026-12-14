@@ -10,8 +10,8 @@ VPS/home server, MCP local no laptop). As tools usam REST; envio de arquivos req
   internet pública).
 - **Auth obrigatória** quando não-loopback: `API_AUTH_TOKEN` — a bridge **recusa subir** se
   `BIND_ADDR` não é loopback e o token está vazio (fail-closed). Toda `/api/*` exige
-  `Authorization: Bearer <token>`; `/qr`/`/qr.png` continuam sem auth (é o próprio fluxo de
-  pareamento). MCP server lê o token equivalente via `WHATSAPP_API_AUTH_TOKEN`.
+  `Authorization: Bearer <token>`; `/`, `/qr` (redirects) and `/status` stay open without auth (the pairing
+  flow itself). The MCP server reads the matching token from `WHATSAPP_API_AUTH_TOKEN`.
 - **Múltiplas contas na mesma VPS**: rodar duas (ou mais) instâncias da bridge é só questão de
   diretório + porta (`WHATSAPP_BRIDGE_PORT`) + token diferentes por instância — cada uma seu
   próprio `store/`. Compartilhado entre instâncias do mesmo usuário: o guard de bridge ativa
@@ -73,8 +73,8 @@ VPS/home server, MCP local no laptop). As tools usam REST; envio de arquivos req
 
 ## QR / auth
 
-- Local (install.sh default): `http://localhost:8080/qr` no browser (PNG raw em `/qr.png`). Salva `whatsapp-bridge/store/whatsapp-qr.png` (ou na raiz `WHATSAPP_STORE_DIR`) com modo 0600, abre no Preview no macOS e remove após parear. QR só é impresso com TTY; logs de serviço não contêm o QR. `-pair-phone`/`WHATSAPP_PAIR_PHONE` pede código de pareamento em vez de QR (fallback para QR se falhar).
-- Bridge remota: `/qr`/`/qr.png` ficam **sempre sem auth** mesmo com `API_AUTH_TOKEN` setado (é o próprio fluxo de pareamento) — acessar via túnel SSH (`ssh -L 8080:<bind-addr>:<porta> <host>`) ou direto pela rede privada se sua máquina já estiver nela.
+- Local (install.sh default): `http://localhost:8080/status` no browser (o painel embute o QR como `data:` URL enquanto não pareado; `/` e `/qr` redirecionam para lá). O QR fica só em memória, nada vai para o disco. QR no terminal só é impresso com TTY; logs de serviço não contêm o QR. `-pair-phone`/`WHATSAPP_PAIR_PHONE` pede código de pareamento em vez de QR (fallback para QR se falhar).
+- Bridge remota: `/status` (e `/`, `/qr`) ficam **sempre sem auth** mesmo com `API_AUTH_TOKEN` setado (é o próprio fluxo de pareamento) — acessar via túnel SSH (`ssh -L 8080:<bind-addr>:<porta> <host>`) ou direto pela rede privada se sua máquina já estiver nela.
 - **Re-parear:** QR só é emitido no startup quando `client.Store.ID == nil` (sem sessão em `whatsapp.db`). Em `LoggedOut`, o supervisor espera a remoção da sessão e sai com código 1; systemd/launchd reinicia e gera novo QR. Para desvincular manualmente, parar o serviço e executar `./whatsapp-bridge -logout`, depois iniciar de novo para parear.
 - History sync pede até 365 dias ao parear; WhatsApp decide o que entrega. `StoreMessage` preserva transcrições contra conteúdo vazio do sync e mantém revogações/edições registradas. Fazer backup de `messages.db` e `whatsapp.db` antes de re-parear.
 

@@ -57,11 +57,11 @@ uv --directory "<resolved INSTALL_DIR>/whatsapp-mcp-server" sync
 
 ## 3. Pair with WhatsApp
 
-Open `http://localhost:<resolved BRIDGE_PORT>/qr` in the user's default browser yourself (`open <url>` on macOS, `xdg-open` on Linux) — don't just print the URL and wait for them to open it. The page there already auto-refreshes every 20s with a fresh QR, so there's no need to save/serve a static PNG separately.
+Open `http://localhost:<resolved BRIDGE_PORT>/status` in the user's default browser yourself (`open <url>` on macOS, `xdg-open` on Linux) — don't just print the URL and wait for them to open it. The panel shows the QR and refreshes itself every 10 s with a fresh one.
 
 - The bridge listens on loopback only by design. On a headless/remote machine, `open`/`xdg-open` won't reach the user's actual browser — tell them to port-forward instead: `ssh -L <port>:localhost:<port> <host>` and open the URL locally themselves.
 
-Tell the user to scan it with WhatsApp (Settings → Linked Devices → Link a Device). Don't wait for them to say "done" — poll for it yourself: `curl -s http://localhost:<port>/qr` and check whether the response contains `WhatsApp connected` (the page's own success-state text) instead of the QR page. Poll every ~5s. While WhatsApp keeps issuing codes, the page swaps in each new QR by itself on its 20s refresh. Once WhatsApp stops issuing codes, the page keeps showing the last, already expired QR; the bridge waits 3 more minutes and then exits. Under the service (launchd `KeepAlive`, systemd `Restart=always`) it comes back within seconds with a fresh QR: tell the user the QR expired and to reload the page, and keep polling. If you started it manually with `start-bridge.sh`, nothing restarts it: when `curl` stops getting an answer, run `start-bridge.sh` again, reopen the page and keep polling.
+Tell the user to scan it with WhatsApp (Settings → Linked Devices → Link a Device). Don't wait for them to say "done" — poll for it yourself: `curl -s http://localhost:<port>/healthz` and check whether the JSON has `"connected":true`. Poll every ~5s. While WhatsApp keeps issuing codes, the `/status` page swaps in each new QR by itself on its 10s refresh. Once WhatsApp stops issuing codes, the page keeps showing the last, already expired QR; the bridge waits 3 more minutes and then exits. Under the service (launchd `KeepAlive`, systemd `Restart=always`) it comes back within seconds with a fresh QR: tell the user the QR expired and to reload the page, and keep polling. If you started it manually with `start-bridge.sh`, nothing restarts it: when `curl` stops getting an answer, run `start-bridge.sh` again, reopen the page and keep polling.
 
 ## 4. Register the MCP server in Claude Code
 

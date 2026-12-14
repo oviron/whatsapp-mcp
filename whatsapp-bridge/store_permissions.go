@@ -79,16 +79,13 @@ func prepareDatabase(path string) error {
 	return restrictPermissions(path, 0600)
 }
 
+// updatePairingQR keeps the pairing QR in memory for the /status panel (nil once paired). It also
+// removes the store/whatsapp-qr.png an older bridge left behind, so no pairing QR stays on disk.
 func updatePairingQR(png []byte) error {
 	qrState.Lock()
 	qrState.png = png
-	qrState.connected = png == nil
 	qrState.Unlock()
-	pairingQRPath := storePath("whatsapp-qr.png")
-	if png != nil {
-		return privateFile(pairingQRPath, png)
-	}
-	err := os.Remove(pairingQRPath)
+	err := os.Remove(storePath("whatsapp-qr.png"))
 	if os.IsNotExist(err) {
 		return nil
 	}

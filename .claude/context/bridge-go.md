@@ -10,7 +10,7 @@ Bridge Go (`whatsapp-bridge/main.go` e arquivos de cada feature) — conecta ao 
 - **`API_AUTH_TOKEN`**: se `BIND_ADDR` não é `127.0.0.1`/`localhost`, o processo **recusa subir**
   sem essa env var setada (fail-closed, não fail-open). Quando setada, todo `/api/*` exige
   header `Authorization: Bearer <token>` (middleware `apiGuard` em `rest_guard.go`, aplicado só em
-  `/api/*` — `/qr` e `/qr.png` ficam sempre abertos, é o próprio fluxo de pareamento).
+  `/api/*` — `/`, `/qr` (302 to `/status`) and `/status` are always open, they are the pairing flow).
 
 ## Endpoints REST de leitura (`/api/chats`, `/api/messages`, etc.)
 
@@ -52,6 +52,7 @@ Bridge Go (`whatsapp-bridge/main.go` e arquivos de cada feature) — conecta ao 
 - **`safeMediaPath`** (`main.go`): rejeita componentes crus com `/`, `\`, `..`, `.`, vazio (não sanitiza — surface o ataque).
 - **`chatMediaDir`** is the only way to name a chat's media folder (`store/<chat id>`, one path component; a separator or `..` is refused). Request values printed to the log use `%q`, so a line break in them cannot start a fake log line (`recover_audios.py` parses the log).
 - **Bytes over the API** (`media_transfer.go`), so a remote MCP server never needs a bridge path: `POST /api/send/file?recipient=&filename=[&message=]` with the raw file as body (no multipart: `ParseMultipartForm` spills big parts to the temp folder), `MaxBytesReader(maxMediaBytes)` -> 413, `checkUploadName` refuses non-plain names, bytes stay in memory, then `sendWhatsAppContent` (the media-free core `sendWhatsAppMessage` now calls after `readMediaFile`). `POST /api/download/file {message_id, chat_jid}` runs `downloadMedia` (DB lookup, `safeMediaPath`), opens `<store>/<jid>/<file>` through `openResolvedMedia`, streams it as `application/octet-stream` + nosniff + attachment, name in `X-Media-Filename` (`url.PathEscape`); errors are the fixed "Failed to download media" plus `reason: media_gone`. It is in `readOnlyAPI` (`rest_guard.go`); `/api/send/file` is not, and it is the one route whose body cap is `maxMediaBytes`. The MCP server falls back to the old routes on a 404 (bridge not yet rebuilt). Tests: `media_transfer_test.go`.
+- **Pairing QR**: never written to disk: `qrState.png` in memory (`updatePairingQR`, which also removes a `whatsapp-qr.png` an older bridge left in the store), embedded by the panel as a `data:` URL (`statusInfo.QRSrc`).
 - Path de mídia prefixado com message ID: filename derivado do sync-time colidia (571 áudios → 87 paths únicos), cache devolvia bytes errados.
 - **Media retry** (recuperação de mídia expirada): `SendMediaRetryReceipt` → `events.MediaRetry` → `DecryptMediaRetryNotification` → `DownloadToFile`. Downloads usam arquivo temporário, validação e rename (`media_cache.go`). History sync NÃO recupera (re-entrega as mesmas URLs mortas do CDN). Endpoint `/api/mediaretry`. Log contract estável: `MEDIA RETRY <id>: SUCCESS|NOTONPHONE|ERROR`.
 

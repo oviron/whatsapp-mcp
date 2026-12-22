@@ -124,6 +124,8 @@ class AllToolBridgeErrors(unittest.IsolatedAsyncioTestCase):
             if tool.name == "download_media":
                 # download_media keeps its own status-based messages (test_download_media_errors.py).
                 continue
+            if tool.name == "wait_for_messages":
+                continue  # calls the bridge through httpx (see test_wait_events.py)
             arguments = {name: values[name] for name in tool.inputSchema.get("required", [])}
             if tool.name == "update_group_settings":
                 arguments["name"] = "test"

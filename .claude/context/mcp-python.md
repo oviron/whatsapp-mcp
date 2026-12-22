@@ -28,7 +28,7 @@ Python **>=3.11**, MCP SDK **>=1.30,<2** (`pyproject.toml`; lock em 1.30.0).
 
 ## Tools expostas
 
-search_contacts, list_messages, list_chats, list_active_chats, get_chat, get_direct_chat_by_contact, get_contact_chats, get_last_interaction, get_message_context, send_message, send_file, send_audio_message, send_voice_message, download_media, create_group, leave_group, mark_chat_as_read, mark_chat_as_unread, get_group_info, request_chat_history, archive_chat, resolve_contact, create_poll, send_contact, list_matters, review_next_messages, record_matter, close_matter, reopen_matter, mark_reviewed, suggest_favorites, list_favorites, decide_favorite, morning_summary, create_chase_draft, list_chase_drafts, approve_chase_draft, discard_chase_draft, vote_in_poll, get_poll_votes, react_to_message, edit_message, delete_message, update_group_participants, get_group_invite_link, join_group_with_link, update_group_settings, send_chat_presence, check_whatsapp.
+search_contacts, list_messages, wait_for_messages, list_chats, list_active_chats, get_chat, get_direct_chat_by_contact, get_contact_chats, get_last_interaction, get_message_context, send_message, send_file, send_audio_message, send_voice_message, download_media, create_group, leave_group, mark_chat_as_read, mark_chat_as_unread, get_group_info, request_chat_history, archive_chat, resolve_contact, create_poll, send_contact, list_matters, review_next_messages, record_matter, close_matter, reopen_matter, mark_reviewed, suggest_favorites, list_favorites, decide_favorite, morning_summary, create_chase_draft, list_chase_drafts, approve_chase_draft, discard_chase_draft, vote_in_poll, get_poll_votes, react_to_message, edit_message, delete_message, update_group_participants, get_group_invite_link, join_group_with_link, update_group_settings, send_chat_presence, check_whatsapp.
 
 ## Endpoint da bridge + auth
 
@@ -40,9 +40,11 @@ search_contacts, list_messages, list_chats, list_active_chats, get_chat, get_dir
 
 ## Endpoints REST consumidos (todos POST, JSON body/response)
 
-`/api/chats`, `/api/chats/active`, `/api/messages`, `/api/message_context`, `/api/contacts/search`,
+`/api/chats`, `/api/chats/active`, `/api/messages`, `/api/events/wait`, `/api/message_context`, `/api/contacts/search`,
 `/api/contacts/chats`, `/api/contacts/last_interaction`, `/api/chat`, `/api/chat/by_contact`,
 `/api/sender_name` — implementados em `main.go`, que é o contrato. Timestamps são RFC3339, com o offset armazenado ou `Z` para UTC; `_parse_ts()` em `whatsapp.py` trata os dois formatos.
+
+- `wait_for_messages` fica disponível em `MCP_READONLY=true`. A bridge resolve os aliases dos chats, recupera mensagens desde `after` e agrupa respostas com debounce. `timeout_seconds` aceita 1–600 s (padrão 300 s), e o timeout HTTP é `timeout_seconds + 15`. Cada processo MCP aceita até 8 esperas simultâneas e recusa chamadas excedentes imediatamente, sem abrir conexão com a bridge. O MCP passa cada evento por `format_message` com o nome do remetente recebido no próprio evento.
 
 ## Config no cliente
 

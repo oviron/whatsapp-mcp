@@ -150,6 +150,15 @@ func TestReadOnlyRoutesExist(t *testing.T) {
 	}
 }
 
+// The panel's read-only mode and API_READONLY keep separate lists; waiting for messages is a read in both.
+func TestReadOnlyAPIAllowsEventRoutes(t *testing.T) {
+	for _, path := range []string{"/api/events/wait", "/api/events/stream"} {
+		if !readOnlyAPI[path] || !readOnlyAllowed[path] {
+			t.Errorf("%s must stay available in read-only mode", path)
+		}
+	}
+}
+
 func readGoSources() (string, error) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {

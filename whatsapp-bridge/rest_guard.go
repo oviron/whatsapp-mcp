@@ -26,6 +26,8 @@ var readOnlyAPI = map[string]bool{
 	"/api/download":                  true, // fetches our own media into store/; nothing leaves the bridge
 	"/api/download/file":             true, // the same media, returned to the API client
 	"/api/drafts/list":               true,
+	"/api/events/stream":             true,
+	"/api/events/wait":               true,
 	"/api/favorites/list":            true,
 	"/api/favorites/suggest":         true,
 	"/api/group_info":                true,

@@ -67,14 +67,11 @@ func TestStoreDirDatabasesMediaAndQR(t *testing.T) {
 			if err := os.WriteFile(qr, []byte("old"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := updatePairingQR([]byte("png")); err != nil {
+			if err := removeLegacyQR(); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := os.Stat(qr); !os.IsNotExist(err) {
 				t.Fatalf("old QR not removed from the store: %v", err)
-			}
-			if err := updatePairingQR(nil); err != nil {
-				t.Fatal(err)
 			}
 			data := []byte("media")
 			hash := sha256.Sum256(data)

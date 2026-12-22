@@ -94,3 +94,50 @@ func TestPairingPrompt(t *testing.T) {
 		t.Fatalf("failed request: %+v, %d requests; want the error once, then QR codes", got, n)
 	}
 }
+
+// The terminal must not ask for a code while the panel is getting one: the newer request would
+// silently kill the code the person is typing.
+func TestTerminalCodeYieldsToPanel(t *testing.T) {
+	fp := &fakePairer{}
+	pr := newPairing()
+	if code, err := pr.terminalCode(fp, "79990001122"); code != "ABCD-EFGH" || err != nil {
+		t.Fatalf("idle panel: %q, %v", code, err)
+	}
+	if pr.busy {
+		t.Fatal("still busy after the request")
+	}
+	for name, set := range map[string]func(){
+		"request running": func() { pr.busy, pr.cur = true, nil },
+		"code live":       func() { pr.busy, pr.cur = false, &codeRequest{code: "WXYZ-1234"} },
+	} {
+		set()
+		if code, err := pr.terminalCode(fp, "79990001122"); code != "" || err != nil {
+			t.Errorf("%s: %q, %v; want no code", name, code, err)
+		}
+	}
+	if len(fp.phones) != 1 {
+		t.Fatalf("PairPhone calls = %d, want 1", len(fp.phones))
+	}
+	pr.busy, pr.cur = false, &codeRequest{dead: true}
+	if code, _ := pr.terminalCode(fp, "79990001122"); code == "" {
+		t.Fatal("a dead panel code still blocks the terminal")
+	}
+}
+
+// If the panel's request then fails, the terminal still gets its code in the same cycle.
+func TestTerminalCodeRetriesAfterPanelFailure(t *testing.T) {
+	fp := &fakePairer{}
+	pr := newPairing()
+	pr.busy = true
+	p := pairingPrompt{phone: "79990001122", request: func(phone string) (string, error) { return pr.terminalCode(fp, phone) }}
+	if code, showQR, err := p.onQR(); code != "" || showQR || err != nil {
+		t.Fatalf("panel busy: %q, %v, %v; want nothing", code, showQR, err)
+	}
+	pr.busy, pr.cur = false, &codeRequest{failed: true}
+	if code, _, err := p.onQR(); code != "ABCD-EFGH" || err != nil {
+		t.Fatalf("panel failed: %q, %v; want the terminal code", code, err)
+	}
+	if code, showQR, _ := p.onQR(); code != "" || showQR || len(fp.phones) != 1 {
+		t.Fatalf("after the code: %q, %v, %d requests; want one request in all", code, showQR, len(fp.phones))
+	}
+}

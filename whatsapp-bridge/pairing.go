@@ -10,6 +10,7 @@ import (
 
 	"github.com/mattn/go-isatty"
 	"github.com/mdp/qrterminal"
+	"go.mau.fi/whatsmeow"
 )
 
 // bridgeOptions are the command-line switches; everything else is configured through the environment.
@@ -28,9 +29,9 @@ func parseBridgeOptions(args []string) (bridgeOptions, error) {
 	return o, fs.Parse(args)
 }
 
-// pairingPrompt decides, for each QR event, what to show. With a phone number the first event asks
-// for a pairing code (it needs the live login socket that event marks) and later QR codes stay
-// hidden; if the request fails, pairing falls back to QR codes.
+// pairingPrompt decides, for each QR event of one QR cycle, what the terminal shows. With a phone
+// number the first event asks for a pairing code (it needs the live login socket that event marks)
+// and later QR codes stay hidden; if the request fails, the terminal falls back to QR codes.
 type pairingPrompt struct {
 	phone     string
 	request   func(phone string) (string, error)
@@ -49,8 +50,41 @@ func (p *pairingPrompt) onQR() (code string, showQR bool, err error) {
 		p.phone = ""
 		return "", true, err
 	}
-	p.codeShown = true
+	p.codeShown = code != "" // "" means the panel is asking: look again at the next QR event
 	return code, false, nil
+}
+
+// show prints the QR event's outcome. The request error itself is never printed (see logCodeFailure).
+func (p *pairingPrompt) show(qr string, isTerminal func() bool) {
+	code, showQR, err := p.onQR()
+	if err != nil {
+		logCodeFailure(err)
+		fmt.Println("No pairing code this time; use the QR code, in the terminal or on /status.")
+	}
+	if code != "" {
+		fmt.Printf("\nPairing code: %s\nOn the phone: WhatsApp → Linked devices → Link a device → Link with phone number instead.\n", code)
+	}
+	if showQR {
+		printTerminalQR(qr, isTerminal)
+	}
+}
+
+// terminalCode asks for the -pair-phone code. WhatsApp keeps only the newest code of a login
+// socket, so a request from the panel wins: while it runs or its code lives, this returns "".
+func (pr *pairing) terminalCode(c interface {
+	PairPhone(ctx context.Context, phone string, showPushNotification bool, clientType whatsmeow.PairClientType, clientDisplayName string) (string, error)
+}, phone string) (string, error) {
+	pr.mu.Lock()
+	if pr.busy || pr.cur != nil && pr.cur.code != "" {
+		pr.mu.Unlock()
+		return "", nil
+	}
+	pr.busy = true
+	pr.mu.Unlock()
+	defer func() { pr.mu.Lock(); pr.busy = false; pr.mu.Unlock() }()
+	ctx, cancel := context.WithTimeout(context.Background(), codeTimeout)
+	defer cancel()
+	return c.PairPhone(ctx, phone, true, whatsmeow.PairClientChrome, codeDisplayAs)
 }
 
 type logoutClient interface {

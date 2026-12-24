@@ -23,6 +23,13 @@ VPS/home server, MCP local no laptop). As tools usam REST; envio de arquivos req
   falha com `bind: cannot assign requested address` e a bridge sai com código 1, antes de
   conectar ao WhatsApp. Se usar systemd, adicionar `After=`/`Wants=` pro serviço da sua VPN.
 
+## Updating a running install
+
+- There are two halves: the bridge binary and `whatsapp-mcp-server/`. Swapping the binary does not update a long-running HTTP connector (`MCP_TRANSPORT=streamable-http`): update its files and restart that service too, or it keeps serving the old tools. Stdio clients pick the new code up in their next session.
+- Copy `store/messages.db` (with `-wal`/`-shm`) with the bridge stopped before swapping: startup code may migrate or delete rows, and an older binary cannot undo that.
+- **HTTP connector behind a reverse proxy on another address** (for example a proxy container reaching the host through a Docker bridge): set `FORWARDED_ALLOW_IPS` to that proxy's address in the connector's environment. The default trusts only loopback, so every visitor shares the proxy's address and one person's wrong passphrases lock the sign-in for everybody. Check the access log: it must show the visitor's address, not the proxy's.
+- A send refused with an error this repo does not contain: check what actually runs before reading code (`systemctl cat <unit>` for drop-ins that replace `ExecStart` or add variables, `readlink /proc/<pid>/exe`).
+
 ## Host Linux (VM de dev) vs macOS
 
 - Doc da seção launchd descreve o setup **macOS**. Linux não tem launchd: `install.sh --service`
@@ -58,6 +65,7 @@ VPS/home server, MCP local no laptop). As tools usam REST; envio de arquivos req
 
 - `cd whatsapp-bridge && go build -tags sqlite_fts5 -o whatsapp-bridge .` — recompilar após mudar main.go (binário stale não tem fixes). Sem a tag, busca de mensagens usa LIKE; com FTS5, o índice é preenchido em background e a busca usa LIKE até ele ficar completo.
 - `go run -tags sqlite_fts5 .` = dev (compila todos os arquivos do pacote; `go run main.go` não compila). Loga no terminal por padrão; para recovery, redirecionar para arquivo e definir `WHATSAPP_BRIDGE_LOG` no shell do script.
+- The binary has no `--version` (it exits with an unknown-flag error), and running it without flags starts a real bridge and creates a `store/`. Use `go version <binary>` (Go toolchain) or compare checksums.
 - Matar órfãos de porta: `lsof -ti TCP:${WHATSAPP_BRIDGE_PORT:-8080} | xargs kill`. `go run` spawna child `main` que sobrevive ao kill do pai.
 
 ## install.sh (para outros)
@@ -75,7 +83,7 @@ VPS/home server, MCP local no laptop). As tools usam REST; envio de arquivos req
 
 - Local (install.sh default): `http://localhost:8080/status` no browser (o painel embute o QR como `data:` URL enquanto não pareado; `/` e `/qr` redirecionam para lá). O QR fica só em memória, nada vai para o disco. QR no terminal só é impresso com TTY; logs de serviço não contêm o QR. `-pair-phone`/`WHATSAPP_PAIR_PHONE` imprime no terminal um código de pareamento em vez do QR, um por ciclo de QR (fallback para QR se falhar); o `/status` continua mostrando o QR.
 - Bridge remota: `/status` (e `/`, `/qr`) ficam **sempre sem auth** mesmo com `API_AUTH_TOKEN` setado (é o próprio fluxo de pareamento) — acessar via túnel SSH (`ssh -L 8080:<bind-addr>:<porta> <host>`) ou direto pela rede privada se sua máquina já estiver nela.
-- **Re-parear:** QR só é emitido no startup quando `client.Store.ID == nil` (sem sessão em `whatsapp.db`). Em `LoggedOut`, o supervisor espera a remoção da sessão e sai com código 1; systemd/launchd reinicia e gera novo QR. Para desvincular manualmente, parar o serviço e executar `./whatsapp-bridge -logout`, depois iniciar de novo para parear.
+- **Re-pairing:** when WhatsApp unlinks the device (from the phone, or all devices at once), the bridge deletes the session and exits with code 1; the service manager restarts it and `/status` offers a new QR and the phone code. Without auto-restart, start it again by hand. After that it stays up and renews the QR in-process (`pairLoop`, see `bridge-go.md`). Para desvincular manualmente, parar o serviço e executar `./whatsapp-bridge -logout`, depois iniciar de novo para parear.
 - History sync pede até 365 dias ao parear; WhatsApp decide o que entrega. `StoreMessage` preserva transcrições contra conteúdo vazio do sync e mantém revogações/edições registradas. Fazer backup de `messages.db` e `whatsapp.db` antes de re-parear.
 
 ## Git

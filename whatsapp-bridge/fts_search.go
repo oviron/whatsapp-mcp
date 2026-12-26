@@ -49,11 +49,13 @@ const messageIndexSchema = `
 		WHERE rowid NOT IN (SELECT message_rowid FROM messages_to_index);
 `
 
-// An earlier revision of this feature had triggers that wrote to FTS5 directly.
-const dropOldMessageFTSTriggers = `
+// An earlier revision of this feature had triggers that wrote to FTS5 directly. Its state goes with
+// them, even without FTS5: a bridge of that revision must not trust an index that missed changes.
+const dropOldMessageFTS = `
 	DROP TRIGGER IF EXISTS messages_fts_insert;
 	DROP TRIGGER IF EXISTS messages_fts_update;
 	DROP TRIGGER IF EXISTS messages_fts_delete;
+	DROP TABLE IF EXISTS message_fts_state;
 `
 
 // sqliteLacks reports an error from SQL that this SQLite build cannot run or a table it does not have.
@@ -75,7 +77,7 @@ func initMessageIndex(db *sql.DB) (bool, error) {
 		return false, err
 	}
 	defer conn.ExecContext(ctx, `ROLLBACK`)
-	if _, err := conn.ExecContext(ctx, dropOldMessageFTSTriggers); err != nil {
+	if _, err := conn.ExecContext(ctx, dropOldMessageFTS); err != nil {
 		return false, err
 	}
 	if _, err := conn.ExecContext(ctx, `CREATE VIRTUAL TABLE temp.message_index_probe USING `+messageIndexColumns); err != nil {
@@ -90,8 +92,7 @@ func initMessageIndex(db *sql.DB) (bool, error) {
 		return false, err
 	}
 	schema := `DROP TABLE temp.message_index_probe;
-		DROP TABLE IF EXISTS messages_fts;
-		DROP TABLE IF EXISTS message_fts_state;`
+		DROP TABLE IF EXISTS messages_fts;`
 	if !exists {
 		schema += messageIndexSchema
 	}

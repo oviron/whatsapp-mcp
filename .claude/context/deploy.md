@@ -63,7 +63,7 @@ VPS/home server, MCP local no laptop). As tools usam REST; envio de arquivos req
 
 ## Build
 
-- `cd whatsapp-bridge && go build -tags sqlite_fts5 -o whatsapp-bridge .` — recompilar após mudar main.go (binário stale não tem fixes). Sem a tag, busca de mensagens usa LIKE; com FTS5, o índice é preenchido em background e a busca usa LIKE até ele ficar completo.
+- `cd whatsapp-bridge && go build -tags sqlite_fts5 -o whatsapp-bridge .` — recompilar após mudar main.go (binário stale não tem fixes). Sem a tag a busca de mensagens dá os mesmos resultados, só mais devagar (sem o índice FTS5).
 - `go run -tags sqlite_fts5 .` = dev (compila todos os arquivos do pacote; `go run main.go` não compila). Loga no terminal por padrão; para recovery, redirecionar para arquivo e definir `WHATSAPP_BRIDGE_LOG` no shell do script.
 - The binary has no `--version` (it exits with an unknown-flag error), and running it without flags starts a real bridge and creates a `store/`. Use `go version <binary>` (Go toolchain) or compare checksums.
 - Matar órfãos de porta: `lsof -ti TCP:${WHATSAPP_BRIDGE_PORT:-8080} | xargs kill`. `go run` spawna child `main` que sobrevive ao kill do pai.

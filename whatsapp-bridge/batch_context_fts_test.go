@@ -20,9 +20,13 @@ func TestBatchMessageContextWithFTS(t *testing.T) {
 		readMessage(t, s.db, chat, m.id, "111", m.at, false)
 	}
 	mustExec(t, s, `UPDATE messages SET content = 'gamma beta alpha' WHERE id = 'hit'`)
-	waitForFTS(t, s.db)
-	query := "alpha gamma" // matches only through FTS: the words are not adjacent
-	got, err := listMessages(s.db, MessagesRequest{Query: &query, IncludeContext: true, ContextBefore: 1, ContextAfter: 1})
+	indexAll(t, s)
+	db := openSearchDB(t)
+	query := "beta"
+	if narrows, err := messageIndexNarrows(db, trigramQuery(query)); err != nil || !narrows {
+		t.Fatalf("the search does not use the index: %v, %v", narrows, err)
+	}
+	got, err := listMessages(db, MessagesRequest{Query: &query, IncludeContext: true, ContextBefore: 1, ContextAfter: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
